@@ -1,0 +1,1425 @@
+<!DOCTYPE html>
+<html lang="en" class="dark scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Planetary Thermostat: CO₂ Removal Simulator — 2026 Reality Edition</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root { color-scheme: dark; }
+
+    body {
+      background-color: #050a14;
+      background-image:
+        radial-gradient(circle at 10% 8%, rgba(34, 211, 238, 0.08), transparent 34%),
+        radial-gradient(circle at 90% 16%, rgba(52, 211, 153, 0.06), transparent 34%),
+        radial-gradient(circle at 50% 94%, rgba(244, 63, 94, 0.05), transparent 40%);
+      color: #f1f5f9;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+
+    .glass-card {
+      background: rgba(11, 18, 34, 0.82);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      box-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.7);
+    }
+
+    /* Custom Range Sliders */
+    input[type="range"].climate-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: #1e293b;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].climate-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--thumb-color, #22d3ee);
+      border: 2px solid #f8fafc;
+      box-shadow: 0 0 12px var(--thumb-glow, rgba(34, 211, 238, 0.65));
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].climate-slider::-webkit-slider-thumb:hover { transform: scale(1.16); }
+    input[type="range"].climate-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--thumb-color, #22d3ee);
+      border: 2px solid #f8fafc;
+      cursor: pointer;
+    }
+
+    .slider-rose { --thumb-color: #fb7185; --thumb-glow: rgba(251, 113, 133, 0.65); }
+    .slider-emerald { --thumb-color: #34d399; --thumb-glow: rgba(52, 211, 153, 0.65); }
+    .slider-cyan { --thumb-color: #22d3ee; --thumb-glow: rgba(34, 211, 238, 0.65); }
+    .slider-sky { --thumb-color: #38bdf8; --thumb-glow: rgba(56, 189, 248, 0.65); }
+    .slider-amber { --thumb-color: #fbbf24; --thumb-glow: rgba(251, 191, 36, 0.65); }
+    .slider-violet { --thumb-color: #a78bfa; --thumb-glow: rgba(167, 139, 250, 0.65); }
+
+    /* Presets */
+    .preset-pill { transition: all 0.2s ease; }
+    .preset-pill.active {
+      background: linear-gradient(135deg, rgba(34, 211, 238, 0.22), rgba(52, 211, 153, 0.16));
+      border-color: rgba(34, 211, 238, 0.8);
+      color: #f8fafc;
+      box-shadow: 0 0 18px rgba(34, 211, 238, 0.22);
+    }
+
+    /* Tooltips */
+    .tooltip-wrapper { position: relative; }
+    .tooltip-bubble {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(6px);
+      transition: all 0.18s ease;
+    }
+    .tooltip-wrapper:hover .tooltip-bubble,
+    .tooltip-wrapper.open .tooltip-bubble {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+
+    /* Smooth Accordion */
+    .accordion-body {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 0.28s ease;
+    }
+    .accordion-item.open .accordion-body { grid-template-rows: 1fr; }
+    .accordion-inner { overflow: hidden; }
+    .accordion-chevron { transition: transform 0.25s ease; }
+    .accordion-item.open .accordion-chevron { transform: rotate(180deg); }
+
+    @keyframes pulse-danger {
+      0%, 100% { opacity: 1; text-shadow: 0 0 18px rgba(251, 113, 133, 0.65); }
+      50% { opacity: 0.78; text-shadow: 0 0 6px rgba(251, 113, 133, 0.25); }
+    }
+    .animate-danger-pulse { animation: pulse-danger 1.8s ease-in-out infinite; }
+    .section-anchor { scroll-margin-top: 72px; }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-cyan-500/30 selection:text-cyan-100">
+
+  <!-- STICKY TOP NAVIGATION -->
+  <nav class="sticky top-0 z-50 bg-[#050a14]/90 backdrop-blur-xl border-b border-slate-800/80" aria-label="Primary navigation">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-4">
+      <a href="#simulator" class="flex items-center gap-2.5 shrink-0">
+        <span class="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-400 to-emerald-400 flex items-center justify-center text-slate-950 font-black text-sm">
+          CO₂
+        </span>
+        <span class="font-bold text-sm sm:text-base text-white tracking-tight hidden sm:inline">
+          Planetary Thermostat <span class="text-cyan-400 font-mono text-xs ml-1">2026</span>
+        </span>
+      </a>
+
+      <div class="flex items-center gap-1 sm:gap-2 overflow-x-auto py-1">
+        <a href="#simulator" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-cyan-300 bg-cyan-500/15 border border-cyan-500/30 whitespace-nowrap transition-colors">
+          <i class="fa-solid fa-sliders mr-1.5 text-[11px]"></i>Simulator
+        </a>
+        <a href="#magnitude-gap" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/70 whitespace-nowrap transition-colors">
+          <i class="fa-solid fa-chart-bar mr-1.5 text-[11px]"></i>Magnitude Gap
+        </a>
+        <a href="#tech-guide" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/70 whitespace-nowrap transition-colors">
+          <i class="fa-solid fa-industry mr-1.5 text-[11px]"></i>Tech Guide 2026
+        </a>
+        <a href="#equivalences" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/70 whitespace-nowrap transition-colors">
+          <i class="fa-regular fa-clock mr-1.5 text-[11px]"></i>Equivalences &amp; Clock
+        </a>
+        <a href="#glossary" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/70 whitespace-nowrap transition-colors">
+          <i class="fa-solid fa-book-open mr-1.5 text-[11px]"></i>Physics Glossary
+        </a>
+      </div>
+
+      <button id="btn-reset-top" type="button" title="Reset to Status Quo (2026)" aria-label="Reset simulator to Status Quo 2026" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-200 transition-colors cursor-pointer">
+        <i class="fa-solid fa-rotate-left sm:mr-1"></i><span class="hidden sm:inline">Reset</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- MAIN CONTAINER -->
+  <main class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-12">
+
+    <!-- 1. HERO HEADER + 4 STATUS BADGES -->
+    <header id="simulator" class="section-anchor space-y-5">
+      <div class="space-y-2.5 max-w-4xl">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 border border-cyan-500/30 text-[11px] font-mono tracking-wider text-cyan-300 uppercase">
+          <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+          2026 Reality Edition · Climate Physics &amp; Verified Scale
+        </div>
+        <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white">
+          Planetary Thermostat:
+          <span class="bg-gradient-to-r from-emerald-400 via-cyan-400 to-amber-300 bg-clip-text text-transparent">
+            CO₂ Removal Simulator
+          </span>
+        </h1>
+        <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
+          How many trees or Direct Air Capture (DAC) mega-plants — and how much clean electricity — would humanity need to cool Earth back to pre-industrial levels
+          (<span class="font-mono text-emerald-300">~280 ppm · 1850</span>)?
+          Explore the real physics of <span class="font-mono text-rose-300">~426 ppm</span> air, <span class="font-mono text-amber-300">~40 GtCO₂/yr</span> total emissions,
+          oceanic CO₂ rebound, and the <span class="font-mono text-cyan-300">458 gCO₂e/kWh</span> grid trap.
+        </p>
+      </div>
+
+      <!-- 4 Interactive Status Badges -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+        <!-- Badge 1 -->
+        <div class="tooltip-wrapper glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 cursor-help border-emerald-500/25" tabindex="0">
+          <div>
+            <div class="text-[11px] font-mono uppercase text-slate-400">Pre-Industrial Baseline</div>
+            <div class="text-base font-bold font-mono text-emerald-300">280 ppm <span class="text-xs font-normal text-slate-300">(~0.0 °C · 1850)</span></div>
+          </div>
+          <i class="fa-solid fa-circle-info text-slate-500"></i>
+          <div class="tooltip-bubble absolute left-0 right-0 top-full mt-2 z-40 p-3 rounded-xl bg-slate-950 border border-emerald-500/40 shadow-2xl text-xs text-slate-200 leading-relaxed">
+            <strong class="text-emerald-300">1850 Equilibrium:</strong> Before large-scale fossil fuel burning, Earth's atmosphere held ~280 parts per million of CO₂. This serves as the 0.0 °C reference point for global temperature anomaly.
+          </div>
+        </div>
+        <!-- Badge 2 -->
+        <div class="tooltip-wrapper glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 cursor-help border-rose-500/25" tabindex="0">
+          <div>
+            <div class="text-[11px] font-mono uppercase text-slate-400">Current Atmosphere (2026)</div>
+            <div class="text-base font-bold font-mono text-rose-400">~426 ppm <span class="text-xs font-normal text-slate-300">(+1.45 °C)</span></div>
+          </div>
+          <i class="fa-solid fa-circle-info text-slate-500"></i>
+          <div class="tooltip-bubble absolute left-0 right-0 top-full mt-2 z-40 p-3 rounded-xl bg-slate-950 border border-rose-500/40 shadow-2xl text-xs text-slate-200 leading-relaxed">
+            <strong class="text-rose-300">+52% above 1850:</strong> Every <strong>1 ppm</strong> of CO₂ in the atmosphere equals roughly <strong>7.82 GtCO₂</strong>. Crossing 426 ppm puts the planet around +1.45 °C above pre-industrial averages.
+          </div>
+        </div>
+        <!-- Badge 3 -->
+        <div class="tooltip-wrapper glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 cursor-help border-amber-500/25" tabindex="0">
+          <div>
+            <div class="text-[11px] font-mono uppercase text-slate-400">Historical Carbon Debt</div>
+            <div class="text-base font-bold font-mono text-amber-300">~1,200 GtCO₂ <span class="text-xs font-normal text-slate-300">(~40 Gt/yr)</span></div>
+          </div>
+          <i class="fa-solid fa-circle-info text-slate-500"></i>
+          <div class="tooltip-bubble absolute left-0 right-0 top-full mt-2 z-40 p-3 rounded-xl bg-slate-950 border border-amber-500/40 shadow-2xl text-xs text-slate-200 leading-relaxed">
+            <strong class="text-amber-300">Excess airborne carbon:</strong> Roughly 1,200 GtCO₂ remains in the air from post-1850 emissions. With oceanic CO₂ rebound enabled, returning to 280 ppm requires removing nearly double that amount (~2,300+ GtCO₂).
+          </div>
+        </div>
+        <!-- Badge 4 -->
+        <div class="tooltip-wrapper glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 cursor-help border-cyan-500/25" tabindex="0">
+          <div>
+            <div class="text-[11px] font-mono uppercase text-slate-400">Global Grid Intensity</div>
+            <div class="text-base font-bold font-mono text-cyan-300">458 gCO₂e/kWh <span class="text-xs font-normal text-slate-300">(Ember)</span></div>
+          </div>
+          <i class="fa-solid fa-circle-info text-slate-500"></i>
+          <div class="tooltip-bubble absolute left-0 right-0 top-full mt-2 z-40 p-3 rounded-xl bg-slate-950 border border-cyan-500/40 shadow-2xl text-xs text-slate-200 leading-relaxed">
+            <strong class="text-cyan-300">Why it matters for DAC:</strong> At 1,750 kWh per ton captured, powering Direct Air Capture with today's 458 gCO₂e/kWh global grid emits <strong>~802 kg of CO₂ for every 1,000 kg captured</strong> — slashing net efficiency by ~80%!
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- 2. MAIN INTERACTIVE SIMULATOR WORKSPACE -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- LEFT: Animated HTML5 Canvas Atmospheric Globe -->
+      <div class="lg:col-span-5 space-y-4">
+        <div id="globe-card" class="glass-card rounded-2xl p-5 sm:p-6 space-y-5 transition-colors duration-300">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-mono uppercase tracking-wider text-slate-400">Projected Atmospheric State</span>
+            <span id="globe-status-badge" class="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40">
+              OVERHEATING
+            </span>
+          </div>
+
+          <div class="relative w-full max-w-[320px] aspect-square mx-auto">
+            <canvas id="globe-canvas" class="w-full h-full block" aria-label="Animated atmospheric globe visualization"></canvas>
+            <!-- Crisp Live Overlay -->
+            <div class="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
+              <div class="px-3 py-1 rounded-full bg-slate-950/80 border border-slate-700/80 backdrop-blur text-[11px] font-mono flex items-center gap-3">
+                <span id="overlay-ppm" class="text-white font-bold">426.0 ppm</span>
+                <span class="text-slate-600">|</span>
+                <span id="overlay-temp" class="text-rose-400 font-bold">+1.45 °C</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Hero Target Countdown -->
+          <div class="text-center space-y-1">
+            <div class="text-[11px] font-mono uppercase tracking-widest text-slate-400">
+              Pre-Industrial Target (280 ppm · ~0.0 °C)
+            </div>
+            <div id="hero-return-year" class="text-2xl sm:text-4xl font-extrabold font-mono tracking-tight text-rose-400 animate-danger-pulse">
+              Never / Overheating
+            </div>
+            <p id="hero-return-sub" class="text-xs text-slate-400 max-w-sm mx-auto">
+              Adjust the levers or pick a scenario to see the real planetary response.
+            </p>
+          </div>
+
+          <!-- Progress bar toward 280 ppm (year 2055 snapshot) -->
+          <div class="space-y-1.5 pt-3 border-t border-slate-800">
+            <div class="flex justify-between text-[11px] font-mono">
+              <span class="text-rose-300">2026: 426 ppm</span>
+              <span id="progress-280-label" class="text-cyan-300 font-bold">0% cleared by 2055</span>
+              <span class="text-emerald-300">1850: 280 ppm</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+              <div id="progress-280-bar" class="h-full bg-gradient-to-r from-rose-500 via-amber-400 to-cyan-400 transition-all duration-300" style="width: 0%;"></div>
+            </div>
+            <div class="flex justify-between text-[11px] font-mono text-slate-400 pt-1">
+              <span>2055 CO₂: <strong id="hero-ppm-2055" class="text-white">574.0 ppm</strong></span>
+              <span>2055 Temp: <strong id="hero-temp-2055" class="text-rose-300">+2.92 °C</strong></span>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap justify-center gap-x-4 gap-y-1 text-[11px] font-mono text-slate-400">
+            <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-rose-400"></span> Warming / CO₂ buildup</span>
+            <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Stabilizing</span>
+            <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-cyan-400"></span> Cooling draw-down</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: 6 Presets + 6 Sliders + 2 Realism Toggles -->
+      <div class="lg:col-span-7 space-y-4">
+        <!-- 6 One-Click Presets -->
+        <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">
+              <i class="fa-solid fa-wand-magic-sparkles text-cyan-400 mr-1.5"></i>6 One-Click Preset Scenarios
+            </h2>
+            <span class="text-[11px] text-slate-500 hidden sm:inline">Test common climate strategies instantly</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2" id="presets-container">
+            <button type="button" data-preset="statusQuo" class="preset-pill text-left px-3 py-2 rounded-xl text-xs font-medium bg-slate-900/90 border border-slate-700/80 text-slate-300 hover:border-rose-400/60 hover:text-white cursor-pointer">
+              🔥 <strong>Status Quo (2026)</strong>
+              <div class="text-[10px] text-slate-400 mt-0.5">40 Gt/yr emissions · minimal CDR</div>
+            </button>
+            <button type="button" data-preset="treesOnly" class="preset-pill text-left px-3 py-2 rounded-xl text-xs font-medium bg-slate-900/90 border border-slate-700/80 text-slate-300 hover:border-emerald-400/60 hover:text-white cursor-pointer">
+              🌳 <strong>Trees Only Fantasy</strong>
+              <div class="text-[10px] text-slate-400 mt-0.5">Max reforestation · hits land wall</div>
+            </button>
+            <button type="button" data-preset="megaDac" class="preset-pill text-left px-3 py-2 rounded-xl text-xs font-medium bg-slate-900/90 border border-slate-700/80 text-slate-300 hover:border-cyan-400/60 hover:text-white cursor-pointer">
+              ⚡ <strong>Mega-DAC Sprint</strong>
+              <div class="text-[10px] text-slate-400 mt-0.5">15,000 plants on 2026 grid</div>
+            </button>
+            <button type="button" data-preset="dirtyGridTrap" class="preset-pill text-left px-3 py-2 rounded-xl text-xs font-medium bg-slate-900/90 border border-slate-700/80 text-slate-300 hover:border-amber-400/60 hover:text-white cursor-pointer">
+              🏭 <strong>Dirty Grid Trap</strong>
+              <div class="text-[10px] text-slate-400 mt-0.5">20,000 DAC at 458 gCO₂e/kWh</div>
+            </button>
+            <button type="button" data-preset="balanced" class="preset-pill text-left px-3 py-2 rounded-xl text-xs font-medium bg-slate-900/90 border border-slate-700/80 text-slate-300 hover:border-emerald-400/60 hover:text-white cursor-pointer">
+              ⚖️ <strong>Net-Zero + Balanced CDR</strong>
+              <div class="text-[10px] text-slate-400 mt-0.5">-88% emissions · clean mixed sinks</div>
+            </button>
+            <button type="button" data-preset="fullReversal" class="preset-pill text-left px-3 py-2 rounded-xl text-xs font-medium bg-slate-900/90 border border-slate-700/80 text-slate-300 hover:border-cyan-400/60 hover:text-white cursor-pointer">
+              ❄️ <strong>1850 Full Reversal</strong>
+              <div class="text-[10px] text-slate-400 mt-0.5">Clean grid · deep negative emissions</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- 6 Simulation Levers + Realism Toggles -->
+        <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+            <h2 class="text-sm font-bold text-white flex items-center gap-2">
+              <i class="fa-solid fa-sliders text-cyan-400"></i>6 Simulation Levers
+              <span class="text-[11px] font-normal text-slate-400">(click <span class="text-cyan-300 font-mono">(?)</span> for physics &amp; limits)</span>
+            </h2>
+            <span class="text-[11px] font-mono text-slate-400">Base: 40 Gt/yr</span>
+          </div>
+
+          <!-- Lever 1: Decarbonization -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <label for="slider-reduction" class="text-xs sm:text-sm font-semibold text-rose-300">1. Annual Emissions Reduction (%)</label>
+                <button type="button" data-explain="exp-1" class="explain-btn w-5 h-5 rounded-full bg-slate-800 border border-slate-600 text-[10px] font-mono text-cyan-300 hover:bg-cyan-500/20 cursor-pointer" aria-label="Explain annual emissions reduction">?</button>
+              </div>
+              <span class="font-mono text-xs sm:text-sm font-bold text-white" id="val-reduction">0% <span class="text-rose-300 font-normal">(40.0 Gt/yr)</span></span>
+            </div>
+            <input id="slider-reduction" type="range" min="0" max="100" step="1" value="0" class="climate-slider slider-rose" />
+            <div id="exp-1" class="hidden text-[11px] text-slate-300 bg-slate-900/90 border border-slate-700/70 rounded-xl p-2.5 leading-relaxed">
+              <strong class="text-rose-300">Decarbonization first:</strong> Cuts annual emissions (~40 GtCO₂/yr total). Every ton avoided is far cheaper than recapturing it later. The final <strong>10–15%</strong> comes from hard-to-abate sectors like commercial aviation (where batteries lack energy density) and cement calcination (CaCO₃ → CaO + CO₂ at 1,450 °C).
+            </div>
+          </div>
+
+          <!-- Lever 2: Reforestation -->
+          <div class="space-y-1.5 pt-2.5 border-t border-slate-800/70">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <label for="slider-forest" class="text-xs sm:text-sm font-semibold text-emerald-300">2. Reforestation / Tree Planting (M ha)</label>
+                <button type="button" data-explain="exp-2" class="explain-btn w-5 h-5 rounded-full bg-slate-800 border border-slate-600 text-[10px] font-mono text-cyan-300 hover:bg-cyan-500/20 cursor-pointer" aria-label="Explain reforestation lever">?</button>
+              </div>
+              <span class="font-mono text-xs sm:text-sm font-bold text-white" id="val-forest">220 M ha <span class="text-emerald-300 font-normal">(1.8 Gt/yr)</span></span>
+            </div>
+            <input id="slider-forest" type="range" min="0" max="4000" step="20" value="220" class="climate-slider slider-emerald" />
+            <div id="exp-2" class="hidden text-[11px] text-slate-300 bg-slate-900/90 border border-slate-700/70 rounded-xl p-2.5 leading-relaxed">
+              <strong class="text-emerald-300">Scale &amp; limits:</strong> Assumes ~1,000 trees/ha capturing ~10–25 kg CO₂/tree/yr (~10 tCO₂/ha/yr) during active growth. Canceling all 40 Gt/yr would take <strong>~4,000 million ha (40M km²)</strong> — nearly 40% of Earth's habitable land, competing directly with food crops. Forests also biologically saturate after ~20–30 years.
+            </div>
+          </div>
+
+          <!-- Lever 3: DAC Mega-Plants -->
+          <div class="space-y-1.5 pt-2.5 border-t border-slate-800/70">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <label for="slider-dac" class="text-xs sm:text-sm font-semibold text-cyan-300">3. DAC Mega-Plants (1 MtCO₂/yr each)</label>
+                <button type="button" data-explain="exp-3" class="explain-btn w-5 h-5 rounded-full bg-slate-800 border border-slate-600 text-[10px] font-mono text-cyan-300 hover:bg-cyan-500/20 cursor-pointer" aria-label="Explain DAC mega-plants">?</button>
+              </div>
+              <span class="font-mono text-xs sm:text-sm font-bold text-white" id="val-dac">0 plants <span class="text-cyan-300 font-normal">(0.00 Gt/yr)</span></span>
+            </div>
+            <input id="slider-dac" type="range" min="0" max="40000" step="100" value="0" class="climate-slider slider-cyan" />
+            <div id="exp-3" class="hidden text-[11px] text-slate-300 bg-slate-900/90 border border-slate-700/70 rounded-xl p-2.5 leading-relaxed">
+              <strong class="text-cyan-300">Real 2026 contrast:</strong> Zero 1 Mt/yr plants exist yet. Climeworks' flagship <strong>Mammoth</strong> plant in Iceland has a nameplate capacity of <strong>36,000 tCO₂/yr (0.036 Mt)</strong>. Each 1 Mt/yr mega-plant requires ~<strong>1,750 kWh/t</strong> (1.75 TWh/yr of electricity) to separate 0.04% CO₂ from ambient air and mineralize it underground.
+            </div>
+          </div>
+
+          <!-- Lever 4: ERW & Ocean Alkalinity -->
+          <div class="space-y-1.5 pt-2.5 border-t border-slate-800/70">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <label for="slider-erw" class="text-xs sm:text-sm font-semibold text-sky-300">4. Enhanced Rock Weathering &amp; Ocean Alkalinity</label>
+                <button type="button" data-explain="exp-4" class="explain-btn w-5 h-5 rounded-full bg-slate-800 border border-slate-600 text-[10px] font-mono text-cyan-300 hover:bg-cyan-500/20 cursor-pointer" aria-label="Explain enhanced rock weathering">?</button>
+              </div>
+              <span class="font-mono text-xs sm:text-sm font-bold text-white" id="val-erw">0.0 Gt/yr</span>
+            </div>
+            <input id="slider-erw" type="range" min="0" max="10" step="0.1" value="0" class="climate-slider slider-sky" />
+            <div id="exp-4" class="hidden text-[11px] text-slate-300 bg-slate-900/90 border border-slate-700/70 rounded-xl p-2.5 leading-relaxed">
+              <strong class="text-sky-300">Geochemical drawdown:</strong> Spreading crushed basalt/olivine dust on croplands or enhancing ocean alkalinity locks CO₂ into stable bicarbonates for 1,000–100,000+ years. Limits include mining, grinding energy, transport logistics, and slow measurement verification.
+            </div>
+          </div>
+
+          <!-- Lever 5: Blue Carbon, Biochar & Soil -->
+          <div class="space-y-1.5 pt-2.5 border-t border-slate-800/70">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <label for="slider-bio" class="text-xs sm:text-sm font-semibold text-amber-300">5. Blue Carbon, Biochar &amp; Soil Carbon</label>
+                <button type="button" data-explain="exp-5" class="explain-btn w-5 h-5 rounded-full bg-slate-800 border border-slate-600 text-[10px] font-mono text-cyan-300 hover:bg-cyan-500/20 cursor-pointer" aria-label="Explain blue carbon and biochar">?</button>
+              </div>
+              <span class="font-mono text-xs sm:text-sm font-bold text-white" id="val-bio">0.002 Gt/yr</span>
+            </div>
+            <input id="slider-bio" type="range" min="0" max="8" step="0.1" value="0" class="climate-slider slider-amber" />
+            <div id="exp-5" class="hidden text-[11px] text-slate-300 bg-slate-900/90 border border-slate-700/70 rounded-xl p-2.5 leading-relaxed">
+              <strong class="text-amber-300">2026's delivered leader:</strong> Biochar (pyrolyzed biomass buried in soil) accounts for most delivered permanent CDR today (~0.002 Gt/yr total novel CDR). Blue carbon (mangroves, seagrass, salt marshes) stores carbon densely per hectare but has limited coastal area.
+            </div>
+          </div>
+
+          <!-- Lever 6: Grid Carbon Intensity -->
+          <div class="space-y-1.5 pt-2.5 border-t border-slate-800/70">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <label for="slider-grid" class="text-xs sm:text-sm font-semibold text-violet-300">6. Grid Carbon Intensity (gCO₂e/kWh)</label>
+                <button type="button" data-explain="exp-6" class="explain-btn w-5 h-5 rounded-full bg-slate-800 border border-slate-600 text-[10px] font-mono text-cyan-300 hover:bg-cyan-500/20 cursor-pointer" aria-label="Explain grid carbon intensity">?</button>
+              </div>
+              <span class="font-mono text-xs sm:text-sm font-bold text-white" id="val-grid">458 gCO₂e/kWh</span>
+            </div>
+            <input id="slider-grid" type="range" min="0" max="800" step="2" value="458" class="climate-slider slider-violet" />
+            <div id="exp-6" class="hidden text-[11px] text-slate-300 bg-slate-900/90 border border-slate-700/70 rounded-xl p-2.5 leading-relaxed">
+              <strong class="text-violet-300">The Grid Trap:</strong> Default is <strong>458 gCO₂e/kWh</strong> (2025/2026 global average). If DAC uses 1,750 kWh/t on that grid, it creates <strong>0.80 tCO₂ of indirect emissions per 1.00 tCO₂ captured</strong> — leaving only 20% net removal! Above ~571 gCO₂e/kWh, DAC emits <em>more</em> CO₂ than it captures. Clean nuclear, geothermal, solar, or wind (&lt;50 gCO₂e/kWh) is mandatory.
+            </div>
+          </div>
+
+          <!-- 2 Realism Toggles -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2.5 border-t border-slate-800/70">
+            <div class="rounded-xl bg-slate-900/75 border border-slate-800 p-3 flex items-start justify-between gap-2">
+              <label class="flex items-start gap-2 cursor-pointer">
+                <input id="toggle-rebound" type="checkbox" checked class="mt-0.5 accent-cyan-400 w-4 h-4 cursor-pointer" />
+                <span>
+                  <span class="block text-xs font-semibold text-cyan-200">Oceanic CO₂ Rebound</span>
+                  <span class="block text-[10px] text-slate-400">~48% outgassing buffer (must remove ~2×)</span>
+                </span>
+              </label>
+            </div>
+            <div class="rounded-xl bg-slate-900/75 border border-slate-800 p-3 flex items-start justify-between gap-2">
+              <label class="flex items-start gap-2 cursor-pointer">
+                <input id="toggle-saturation" type="checkbox" checked class="mt-0.5 accent-emerald-400 w-4 h-4 cursor-pointer" />
+                <span>
+                  <span class="block text-xs font-semibold text-emerald-200">Forest Saturation &amp; Risk</span>
+                  <span class="block text-[10px] text-slate-400">Wildfire risk &amp; maturity plateau (~25 yrs)</span>
+                </span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LIVE GRID WARNING BANNER (shown dynamically when DAC > 0 & grid > 150 gCO2e/kWh) -->
+    <div id="grid-warning-banner" class="hidden rounded-2xl border border-rose-500/50 bg-rose-950/40 px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-start gap-3">
+        <i class="fa-solid fa-triangle-exclamation text-rose-400 text-lg mt-0.5"></i>
+        <div class="text-xs sm:text-sm text-rose-100 leading-relaxed" id="grid-warning-text">
+          <strong>Dirty Grid Warning:</strong> Your DAC fleet is running on high-carbon electricity.
+        </div>
+      </div>
+      <button id="btn-clean-grid" type="button" class="shrink-0 px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-cyan-200 text-xs font-semibold cursor-pointer whitespace-nowrap">
+        Switch to Clean Grid (20 g/kWh)
+      </button>
+    </div>
+
+    <!-- 3. 6 DYNAMIC KPI CARDS -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4" id="kpi-grid">
+      <div class="glass-card rounded-2xl p-4 space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-400">Time to Pre-Industrial Target</span>
+          <i class="fa-solid fa-hourglass-half text-cyan-400"></i>
+        </div>
+        <div id="kpi-year" class="text-2xl font-bold font-mono text-rose-400">Never / Overheating</div>
+        <div id="kpi-year-sub" class="text-xs text-slate-400">Target: 280 ppm (~0.0 °C anomaly)</div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-4 space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-400">True Net Removal (After Penalties)</span>
+          <i class="fa-solid fa-scale-unbalanced text-emerald-400"></i>
+        </div>
+        <div id="kpi-net" class="text-2xl font-bold font-mono text-emerald-300">0.9 GtCO₂/yr</div>
+        <div id="kpi-net-sub" class="text-xs text-slate-400">Gross sinks minus grid carbon penalty &amp; ocean rebound.</div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-4 space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-400">Land Footprint Required</span>
+          <i class="fa-solid fa-earth-americas text-emerald-400"></i>
+        </div>
+        <div id="kpi-land" class="text-2xl font-bold font-mono text-white">2.2 M km²</div>
+        <div id="kpi-land-sub" class="text-xs text-slate-400">2.1% of habitable land · ≈ 0.7× India</div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-4 space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-400">DAC Electricity Demand</span>
+          <i class="fa-solid fa-bolt text-amber-300"></i>
+        </div>
+        <div id="kpi-energy" class="text-2xl font-bold font-mono text-white">0 TWh/yr</div>
+        <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+          <div id="kpi-energy-bar" class="h-full bg-cyan-400 transition-all duration-300" style="width: 0%;"></div>
+        </div>
+        <div id="kpi-energy-sub" class="text-[11px] text-slate-400">0.0% of global output (~30,000 TWh/yr)</div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-4 space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-400">Estimated Annual Cost</span>
+          <i class="fa-solid fa-coins text-amber-400"></i>
+        </div>
+        <div id="kpi-cost" class="text-2xl font-bold font-mono text-amber-300">$0.06 T/yr</div>
+        <div id="kpi-cost-sub" class="text-xs text-slate-400">0.05% of ~$110T global GDP</div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-4 space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-400">Real-World Scale Equivalent</span>
+          <i class="fa-solid fa-cubes text-cyan-400"></i>
+        </div>
+        <div id="kpi-scale" class="text-2xl font-bold font-mono text-cyan-300">220B trees</div>
+        <div id="kpi-scale-sub" class="text-xs text-slate-400">0 Mammoth-scale equivalents active</div>
+      </div>
+    </section>
+
+    <!-- 4. CHARTS SECTION -->
+    <section id="magnitude-gap" class="section-anchor grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Chart 1: 150-Year Planetary Trajectory -->
+      <div class="lg:col-span-7 glass-card rounded-2xl p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-white">150-Year Planetary Trajectory (2026 → 2176)</h2>
+            <p class="text-xs text-slate-400">Active scenario CO₂ (ppm) &amp; Temperature Anomaly (°C) vs. Status Quo baseline</p>
+          </div>
+          <span class="text-[11px] font-mono px-2.5 py-1 rounded-full bg-slate-900 border border-slate-700 text-emerald-300">
+            Dashed line = 280 ppm target
+          </span>
+        </div>
+        <div class="relative h-[320px] w-full">
+          <canvas id="chart-trajectory"></canvas>
+        </div>
+      </div>
+
+      <!-- Chart 2: Logarithmic Magnitude Gap -->
+      <div class="lg:col-span-5 glass-card rounded-2xl p-5 space-y-4 flex flex-col">
+        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-white">Logarithmic Magnitude Gap</h2>
+            <p class="text-xs text-slate-400">Each gridline represents a <strong>10× jump</strong> in annual CO₂</p>
+          </div>
+          <div class="inline-flex rounded-lg bg-slate-900 border border-slate-700 p-0.5 self-start">
+            <button id="gap-tab-tons" type="button" class="px-2.5 py-1 text-[11px] font-semibold rounded-md bg-cyan-500/20 text-cyan-300 cursor-pointer">Tons/yr</button>
+            <button id="gap-tab-pct" type="button" class="px-2.5 py-1 text-[11px] font-semibold rounded-md text-slate-400 hover:text-white cursor-pointer">% of 40 Gt</button>
+          </div>
+        </div>
+        <div class="relative h-[320px] w-full">
+          <canvas id="chart-gap"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. ACCORDION GUIDE: REAL TECHNOLOGIES IN 2026 -->
+    <section id="tech-guide" class="section-anchor space-y-5">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div class="space-y-1.5">
+          <span class="text-xs font-mono uppercase tracking-wider text-emerald-400">Verified Engineering &amp; Industry Context</span>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-white">Real Technologies &amp; Hard-to-Abate Sectors (2026)</h2>
+          <p class="text-sm text-slate-400 max-w-3xl">
+            Expand any technology to inspect how it works, real-world cost, permanence, and 2026 footprint — or click <strong>Load into Simulator</strong> to test its scale.
+          </p>
+        </div>
+      </div>
+
+      <div id="tech-accordion-list" class="space-y-3"></div>
+    </section>
+
+    <!-- 6. 27.5-MINUTE CLOCK & EQUIVALENCE CONVERTER -->
+    <section id="equivalences" class="section-anchor grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Left: 27.5-Minute Clock -->
+      <div class="lg:col-span-6 glass-card rounded-2xl p-5 sm:p-6 space-y-5 border-rose-500/25">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+              <i class="fa-regular fa-clock text-rose-400"></i>The 27.5-Minute Clock
+            </h2>
+            <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+              At ~38.2 GtCO₂/yr fossil/industrial emissions (<strong>~72,700 tons/min</strong>), humanity emits an <strong>entire year's worth of current permanent CDR (~2 MtCO₂/yr)</strong> in just <strong>27.5 minutes</strong>.
+            </p>
+          </div>
+          <span class="font-mono text-xs font-bold px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 shrink-0">
+            LIVE
+          </span>
+        </div>
+
+        <!-- Live Ticker -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3.5">
+            <div class="text-[11px] font-mono text-slate-400 uppercase">Emitted Since Page Opened</div>
+            <div id="live-emitted-tons" class="text-xl sm:text-2xl font-bold font-mono text-rose-400 mt-1">0 tCO₂</div>
+            <div class="text-[10px] text-slate-500 font-mono mt-0.5">~1,211 tons every second</div>
+          </div>
+          <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3.5">
+            <div class="text-[11px] font-mono text-slate-400 uppercase">Time Elapsed / 27.5 min</div>
+            <div id="live-elapsed-time" class="text-xl sm:text-2xl font-bold font-mono text-cyan-300 mt-1">00:00</div>
+            <div class="text-[10px] text-slate-500 font-mono mt-0.5" id="live-cdr-pct">0.00% of 1 yr global CDR</div>
+          </div>
+        </div>
+
+        <!-- Animated Progress Bar toward 2 MtCO2 -->
+        <div class="space-y-1.5">
+          <div class="flex justify-between text-[11px] font-mono text-slate-400">
+            <span>0 tCO₂</span>
+            <span class="text-cyan-300">2,000,000 tCO₂ = ALL Novel CDR in 2026</span>
+          </div>
+          <div class="w-full h-3.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="clock-progress-bar" class="h-full bg-gradient-to-r from-cyan-400 via-amber-400 to-rose-500 transition-all duration-300" style="width: 0%;"></div>
+          </div>
+          <p class="text-[11px] text-slate-400 pt-1">
+            After 27.5 minutes, global emissions continue unabated for the remaining <strong>364 days, 23 hours, and 32.5 minutes</strong> of the year.
+          </p>
+        </div>
+      </div>
+
+      <!-- Right: Interactive Equivalence Converter -->
+      <div class="lg:col-span-6 glass-card rounded-2xl p-5 sm:p-6 space-y-4">
+        <div>
+          <h2 class="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-right-left text-cyan-400"></i>Interactive Equivalence Converter
+          </h2>
+          <p class="text-xs text-slate-400 mt-1">Enter any quantity of CO₂, trees, or 1 Mt DAC plants to see real-world comparisons instantly.</p>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-3">
+          <input id="eq-input" type="number" min="0" step="any" value="1000000" aria-label="Quantity to convert" class="flex-1 rounded-xl bg-slate-900 border border-slate-700 px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none focus:border-cyan-400" />
+          <select id="eq-unit" aria-label="Unit type" class="rounded-xl bg-slate-900 border border-slate-700 px-3.5 py-2.5 text-sm font-medium text-white focus:outline-none focus:border-cyan-400">
+            <option value="tons">Metric Tons of CO₂/yr</option>
+            <option value="trees">Mature Trees (~20 kg/yr each)</option>
+            <option value="dac">1 Mtpa DAC Mega-Plants</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
+          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3">
+            <div class="text-[10px] font-mono uppercase text-slate-400">Transatlantic Flights</div>
+            <div id="eq-flights" class="text-sm sm:text-base font-bold font-mono text-cyan-300 mt-0.5">—</div>
+          </div>
+          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3">
+            <div class="text-[10px] font-mono uppercase text-slate-400">Global Emission Min.</div>
+            <div id="eq-minutes" class="text-sm sm:text-base font-bold font-mono text-rose-300 mt-0.5">—</div>
+          </div>
+          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3">
+            <div class="text-[10px] font-mono uppercase text-slate-400">Hectares of Forest</div>
+            <div id="eq-hectares" class="text-sm sm:text-base font-bold font-mono text-emerald-300 mt-0.5">—</div>
+          </div>
+          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3">
+            <div class="text-[10px] font-mono uppercase text-slate-400">Football Fields</div>
+            <div id="eq-fields" class="text-sm sm:text-base font-bold font-mono text-amber-300 mt-0.5">—</div>
+          </div>
+          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3 col-span-2">
+            <div class="text-[10px] font-mono uppercase text-slate-400">US Households Annual Electricity (if DAC)</div>
+            <div id="eq-homes" class="text-sm sm:text-base font-bold font-mono text-violet-300 mt-0.5">—</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. INTERACTIVE PHYSICS & CLIMATE GLOSSARY -->
+    <section id="glossary" class="section-anchor space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <span class="text-xs font-mono uppercase tracking-wider text-cyan-400">Core Scientific Concepts</span>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-white">Interactive Physics &amp; Climate Glossary</h2>
+        </div>
+        <div class="relative w-full sm:w-72">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
+          <input id="glossary-search" type="search" placeholder="Search concepts..." aria-label="Search glossary concepts" class="w-full pl-8 pr-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+        </div>
+      </div>
+
+      <div id="glossary-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3"></div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer class="border-t border-slate-800/80 pt-6 pb-10 text-center space-y-2">
+      <p class="text-xs font-semibold text-slate-300">Planetary Thermostat: CO₂ Removal Simulator — 2026 Reality Edition</p>
+      <p class="text-[11px] text-slate-400 max-w-4xl mx-auto leading-relaxed">
+        Grounded in Global Carbon Budget, State of Carbon Dioxide Removal (3rd Ed.), Ember Global Electricity Review (458 gCO₂e/kWh global average intensity), and Global CCS Institute 2026 reporting. Designed for educational exploration of atmospheric physics and industrial scale.
+      </p>
+    </footer>
+  </main>
+
+  <script>
+    (() => {
+      // ============================================================
+      // CONSTANTS & INITIAL STATE
+      // ============================================================
+      const BASE_YEAR = 2026;
+      const SIM_YEARS = 150;
+      const PREINDUSTRIAL_PPM = 280;
+      const CURRENT_PPM = 426.0;
+      const CURRENT_TEMP_ANOM = 1.45;
+      const BASE_EMISSIONS_GT = 40.0;
+      const FOSSIL_EMISSIONS_PER_MIN_T = 72700; // ~38.2 Gt/yr
+      const TOTAL_EMISSIONS_PER_MIN_T = 76104;  // ~40 Gt/yr
+      const GT_PER_PPM = 7.82;
+      const HABITABLE_LAND_MKM2 = 104;
+      const GLOBAL_ELECTRICITY_TWH = 30000;
+      const GLOBAL_GDP_TRILLIONS = 110;
+      const DAC_KWH_PER_TON = 1750; // Realistic 1,500–2,000 kWh/t range
+      const NOVEL_CDR_2026_TONS = 2_000_000; // ~2 MtCO2/yr
+
+      const state = {
+        reductionPct: 0,
+        forestMha: 220,
+        dacPlants: 0,
+        erwGt: 0.0,
+        bioGt: 0.002,
+        gridIntensity: 458,
+        oceanRebound: true,
+        forestSaturation: true,
+        gapMetric: 'tons' // 'tons' | 'pct'
+      };
+
+      const PRESETS = {
+        statusQuo: { reductionPct: 0, forestMha: 220, dacPlants: 0, erwGt: 0.0, bioGt: 0.002, gridIntensity: 458 },
+        treesOnly: { reductionPct: 0, forestMha: 4000, dacPlants: 0, erwGt: 0.0, bioGt: 0.0, gridIntensity: 458 },
+        megaDac: { reductionPct: 20, forestMha: 220, dacPlants: 15000, erwGt: 0.0, bioGt: 0.0, gridIntensity: 458 },
+        dirtyGridTrap: { reductionPct: 0, forestMha: 220, dacPlants: 20000, erwGt: 0.0, bioGt: 0.0, gridIntensity: 458 },
+        balanced: { reductionPct: 88, forestMha: 550, dacPlants: 4000, erwGt: 2.5, bioGt: 2.0, gridIntensity: 40 },
+        fullReversal: { reductionPct: 95, forestMha: 900, dacPlants: 18000, erwGt: 6.0, bioGt: 4.0, gridIntensity: 20 }
+      };
+
+      const TECHNOLOGIES = [
+        {
+          id: 'dac',
+          title: 'Direct Air Capture (DAC / DACCS)',
+          badge: 'Geological',
+          badgeColor: 'cyan',
+          cost: '$250–$600+/t today',
+          permanence: '1,000–10,000+ yrs',
+          how: 'Industrial fans pull ambient air (only 0.04% CO₂) across chemical sorbents or liquid solvents. Heat releases pure CO₂, which is pressurized and injected underground for geological mineralization.',
+          energy: '~1,500–2,000 kWh per ton captured. Scaling to 10 Gt/yr demands >17,500 TWh/yr — over half of global electricity output.',
+          footprint2026: 'Tiny but growing: <strong>Climeworks Orca</strong> (4,000 t/yr nominal) and <strong>Mammoth</strong> (36,000 t/yr nominal) in Iceland; <strong>1PointFive Stratos</strong> in Texas targeting 500,000 t/yr.',
+          limit: 'High cost, enormous energy demand, and extreme penalty if powered by fossil-heavy grids (458 gCO₂e/kWh).',
+          load: { reductionPct: 80, forestMha: 220, dacPlants: 12000, erwGt: 0, bioGt: 0, gridIntensity: 25 },
+          defaultOpen: true
+        },
+        {
+          id: 'reforest',
+          title: 'Reforestation & Afforestation',
+          badge: 'Biological',
+          badgeColor: 'emerald',
+          cost: '$10–$40/t',
+          permanence: 'Decades to centuries (fragile)',
+          how: 'Planting or restoring forests so photosynthesis converts atmospheric CO₂ into wood, roots, and forest soils.',
+          energy: 'Solar-powered naturally. Requires ~10–25 kg CO₂/tree/yr (~10 t/ha/yr). Canceling 40 Gt/yr needs <strong>~4 billion ha</strong>.',
+          footprint2026: 'Accounts for <strong>~99.9% of all current CO₂ removal (~2.2 GtCO₂/yr)</strong> globally via conventional land sinks.',
+          limit: 'Wildfires, droughts, pests, carbon offset buffer pool depletion, biological saturation (~25 yrs), and direct competition with agriculture.',
+          load: { reductionPct: 0, forestMha: 4000, dacPlants: 0, erwGt: 0, bioGt: 0, gridIntensity: 458 },
+          defaultOpen: false
+        },
+        {
+          id: 'beccs',
+          title: 'BECCS (Bioenergy with Carbon Capture & Storage)',
+          badge: 'Hybrid',
+          badgeColor: 'amber',
+          cost: '$100–$300/t',
+          permanence: '1,000–10,000+ yrs',
+          how: 'Crops or biomass absorb CO₂ while growing, are burned or fermented for electricity/ethanol, and the concentrated exhaust CO₂ is captured and stored underground.',
+          energy: 'Produces net energy instead of consuming it, making it attractive for power grids and bioethanol plants.',
+          footprint2026: 'Key commercial projects include ADM Illinois Industrial CCS (1 Mtpa nominal) and major Advance Market Commitment contracts.',
+          limit: 'Major trade-offs in food security, arable land, freshwater use, and biodiversity if scaled beyond sustainable residues.',
+          load: { reductionPct: 80, forestMha: 400, dacPlants: 1000, erwGt: 0, bioGt: 3.5, gridIntensity: 100 },
+          defaultOpen: false
+        },
+        {
+          id: 'erw',
+          title: 'Enhanced Rock Weathering (ERW)',
+          badge: 'Geochemical',
+          badgeColor: 'sky',
+          cost: '$80–$200/t',
+          permanence: '1,000–100,000+ yrs',
+          how: 'Volcanic rock dust (basalt or olivine) is spread onto croplands. Rainwater drives chemical reactions that lock CO₂ into stable bicarbonates.',
+          energy: 'Low chemical energy, moderate energy for mining, grinding, and trucking crushed rock. Co-benefit: raises soil pH and improves crop yields.',
+          footprint2026: 'Growing pilot and early commercial deliveries (~11–17% of novel durable CDR market activity in 2026).',
+          limit: 'Slow reaction rates in dry/cold climates, heavy rock logistics, and complex field-level measurement/verification (MRV).',
+          load: { reductionPct: 85, forestMha: 400, dacPlants: 1000, erwGt: 5.0, bioGt: 0.5, gridIntensity: 60 },
+          defaultOpen: false
+        },
+        {
+          id: 'biochar',
+          title: 'Biochar & Soil Carbon',
+          badge: 'Biological / Hybrid',
+          badgeColor: 'amber',
+          cost: '$80–$180/t',
+          permanence: '100–1,000+ yrs',
+          how: 'Agricultural or forestry waste is heated without oxygen (pyrolysis) into a stable charcoal-like solid that resists decay and enriches soil water retention.',
+          energy: 'Can generate process heat/syngas during pyrolysis.',
+          footprint2026: '<strong>Leading delivered durable CDR today</strong> (~63% of delivered durable tonnes in 2026).',
+          limit: 'Capped by sustainable waste biomass availability without clearing forests or displacing crops.',
+          load: { reductionPct: 80, forestMha: 350, dacPlants: 0, erwGt: 0, bioGt: 4.5, gridIntensity: 120 },
+          defaultOpen: false
+        },
+        {
+          id: 'bluecarbon',
+          title: 'Blue Carbon (Mangroves, Seagrass, Salt Marshes)',
+          badge: 'Coastal Biological',
+          badgeColor: 'emerald',
+          cost: '$20–$120/t',
+          permanence: 'Centuries (if undisturbed)',
+          how: 'Coastal ecosystems trap carbon rapidly in waterlogged, oxygen-poor sediments that dramatically slow microbial decomposition.',
+          energy: 'Natural solar-driven ecosystems with huge co-benefits for storm surge protection and fisheries.',
+          footprint2026: 'High carbon density per hectare, actively restored across tropical and temperate coastlines.',
+          limit: 'Very limited global coastal area caps total planetary contribution well under 1 GtCO₂/yr.',
+          load: { reductionPct: 85, forestMha: 300, dacPlants: 500, erwGt: 1.0, bioGt: 1.5, gridIntensity: 80 },
+          defaultOpen: false
+        },
+        {
+          id: 'industry',
+          title: 'Hard-to-Abate Sectors & Big Tech Energy Surge',
+          badge: 'Industry Context',
+          badgeColor: 'rose',
+          cost: 'Varies widely',
+          permanence: 'Avoidance & Energy',
+          how: 'Commercial aviation (batteries lack energy density; relies on SAF pathways: HEFA, AtJ, Fischer-Tropsch, Power-to-Liquid e-fuels) and cement (1,450 °C kilns + CaCO₃ calcination emissions).',
+          energy: 'AI data center power surges are pushing Big Tech to finance 24/7 carbon-free baseload: nuclear restarts (e.g., <strong>Three Mile Island</strong>) and next-gen enhanced geothermal (e.g., <strong>Fervo Energy</strong>).',
+          footprint2026: 'Advance Market Commitments led by <strong>Microsoft</strong> and <strong>Frontier</strong> (Google, Meta, Stripe, Shopify) plus <strong>Amazon</strong> are underwriting nearly all early durable CDR purchases.',
+          limit: 'Clean baseload power must decarbonize existing grids <em>and</em> supply new AI demand before scaling multi-gigaton DAC.',
+          load: { reductionPct: 90, forestMha: 400, dacPlants: 5000, erwGt: 2.0, bioGt: 2.0, gridIntensity: 20 },
+          defaultOpen: false
+        }
+      ];
+
+      const GLOSSARY = [
+        { term: 'Net-Zero vs. Net-Negative Cooling', tag: 'Climate Target', def: 'Net-Zero stops adding new CO₂ to the air, roughly halting further warming. To actually cool Earth back toward 1850 temperatures, humanity must go Net-Negative — removing more CO₂ than it emits for decades.' },
+        { term: 'Oceanic CO₂ Rebound', tag: 'Carbon Cycle', def: 'Oceans have absorbed ~30% of human CO₂ emissions. When atmospheric CO₂ drops via CDR, equilibrium chemistry causes the ocean to outgas stored CO₂ back into the air — forcing us to remove roughly twice the visible atmospheric excess.' },
+        { term: 'Permanence & Mineralization', tag: 'Storage Quality', def: 'How long removed CO₂ stays locked out of the air. Underground geological mineralization (turning CO₂ into carbonate rock) lasts 1,000–10,000+ years, whereas trees risk reversal from wildfires, droughts, or logging.' },
+        { term: 'Radiative Forcing & ppm', tag: 'Atmospheric Physics', def: 'ppm (parts per million) measures CO₂ concentration. More CO₂ traps outgoing infrared radiation (radiative forcing), warming the planet. Each extra 1 ppm equals ~7.82 GtCO₂ airborne.' },
+        { term: 'Historical Carbon Debt (~1,200 GtCO₂)', tag: 'Cumulative Emissions', def: 'The excess CO₂ still sitting in Earth’s atmosphere today compared to 1850 (~426 ppm vs 280 ppm). Even if emissions fell to zero tomorrow, this debt keeps the planet warm.' },
+        { term: 'Grid Carbon Intensity (gCO₂e/kWh)', tag: 'Energy Physics', def: 'Grams of CO₂-equivalent emitted per kilowatt-hour of electricity generated. At 2025/2026 global average (458 g/kWh), energy-hungry DAC loses ~80% of its net removal benefit.' },
+        { term: 'Biological Saturation', tag: 'Forest Ecology', def: 'Young forests absorb CO₂ rapidly, but as trees mature (~20–30+ years), growth slows and decomposition catches up — reaching a plateau where net annual uptake approaches zero.' },
+        { term: 'Hard-to-Abate Emissions', tag: 'Industrial Sectors', def: 'Emissions that cannot easily be electrified with current batteries/renewables, notably long-haul aviation, cement calcination, primary steel, and chemical feedstocks.' },
+        { term: 'Advance Market Commitments (AMCs)', tag: 'Climate Finance', def: 'Legally binding buyer coalitions (e.g., Frontier, Microsoft, Amazon) that guarantee purchase of future carbon removal tonnes, giving early startups capital to build first-of-a-kind plants.' },
+        { term: 'Albedo Effect', tag: 'Feedback Loop', def: 'A surface’s reflectivity. Melting bright polar ice exposes dark ocean water that absorbs more sunlight, accelerating warming. Expanding tree cover at high latitudes can also lower albedo slightly.' }
+      ];
+
+      // ============================================================
+      // SIMULATION ENGINE
+      // ============================================================
+      const fmt = (n, d = 1) => n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+      const ppmToTemp = (ppm) => Math.max(-0.2, ((ppm - PREINDUSTRIAL_PPM) / (CURRENT_PPM - PREINDUSTRIAL_PPM)) * CURRENT_TEMP_ANOM);
+
+      let globeState = { netBalance: 38.0, temp: CURRENT_TEMP_ANOM, ppm: CURRENT_PPM, drawingDown: false };
+
+      function runSimulation() {
+        const emissionsGt = BASE_EMISSIONS_GT * (1 - state.reductionPct / 100);
+        const bioFactor = state.forestSaturation ? 0.8 : 1.0;
+        const forestGt0 = state.forestMha * 0.01 * bioFactor;
+
+        // DAC energy & grid penalty (gCO2e/kWh -> tCO2 emitted per tCO2 captured)
+        const dacGrossGt = state.dacPlants * 0.001;
+        const dacPenaltyRatio = (DAC_KWH_PER_TON * state.gridIntensity) / 1_000_000; // e.g. 1750 * 458 / 1e6 = 0.8015
+        const dacNetGt = dacGrossGt * (1 - dacPenaltyRatio);
+        const dacEnergyTWh = dacGrossGt * 1.75 * 1000; // 1.75 TWh per Mtpa
+        const dacEnergyPct = (dacEnergyTWh / GLOBAL_ELECTRICITY_TWH) * 100;
+
+        const totalGrossRem0 = forestGt0 + dacGrossGt + state.erwGt + state.bioGt;
+        const totalNetSink0 = forestGt0 + dacNetGt + state.erwGt + state.bioGt;
+        const netBalance0 = emissionsGt - totalNetSink0; // positive = warming
+
+        const reboundFactor = state.oceanRebound ? 0.52 : 1.0;
+
+        // 150-year trajectory
+        const labels = [];
+        const ppms = [];
+        const temps = [];
+        const sqPpms = [];
+
+        let curPpm = CURRENT_PPM;
+        let sqPpm = CURRENT_PPM;
+        let returnYear = null;
+
+        for (let i = 0; i <= SIM_YEARS; i++) {
+          const year = BASE_YEAR + i;
+          labels.push(year);
+          ppms.push(curPpm);
+          temps.push(ppmToTemp(curPpm));
+          sqPpms.push(sqPpm);
+
+          if (returnYear === null && curPpm <= PREINDUSTRIAL_PPM + 0.05) {
+            returnYear = year;
+          }
+
+          let yrBioFactor = bioFactor;
+          if (state.forestSaturation && i > 25) {
+            yrBioFactor = bioFactor * Math.max(0.22, 1 - (i - 25) * 0.015);
+          }
+          const sinkY = (state.forestMha * 0.01 * yrBioFactor) + dacNetGt + state.erwGt + state.bioGt;
+          const netY = emissionsGt - sinkY;
+          curPpm = Math.max(260, curPpm + (netY * reboundFactor) / GT_PER_PPM);
+          sqPpm = sqPpm + (38.2 * reboundFactor) / GT_PER_PPM;
+        }
+
+        const idx2055 = 2055 - BASE_YEAR;
+        const ppm2055 = ppms[idx2055];
+        const temp2055 = temps[idx2055];
+        const progress2055 = Math.max(0, Math.min(100, ((CURRENT_PPM - ppm2055) / (CURRENT_PPM - PREINDUSTRIAL_PPM)) * 100));
+
+        // Land footprint (M km²): 100 M ha = 1 M km²
+        const landMkm2 = state.forestMha / 100 + (state.bioGt * 0.2);
+        const landPct = (landMkm2 / HABITABLE_LAND_MKM2) * 100;
+
+        // Cost ($ Trillions/yr)
+        const costTrillions = ((dacGrossGt * 1e9 * 400) + (forestGt0 * 1e9 * 25) + (state.erwGt * 1e9 * 140) + (state.bioGt * 1e9 * 130)) / 1e12;
+        const costGdpPct = (costTrillions / GLOBAL_GDP_TRILLIONS) * 100;
+
+        globeState = {
+          netBalance: netBalance0,
+          temp: temp2055,
+          ppm: ppm2055,
+          drawingDown: netBalance0 < -0.2
+        };
+
+        return {
+          emissionsGt, forestGt0, dacGrossGt, dacNetGt, dacPenaltyRatio,
+          totalGrossRem0, totalNetSink0, netBalance0,
+          dacEnergyTWh, dacEnergyPct,
+          labels, ppms, temps, sqPpms, returnYear,
+          ppm2055, temp2055, progress2055,
+          landMkm2, landPct, costTrillions, costGdpPct
+        };
+      }
+
+      // ============================================================
+      // UPDATE UI & CHARTS
+      // ============================================================
+      let trajChart, gapChart;
+
+      function updateUI() {
+        const m = runSimulation();
+
+        // Lever labels
+        document.getElementById('val-reduction').innerHTML = `${state.reductionPct}% <span class="text-rose-300 font-normal">(${fmt(m.emissionsGt, 1)} Gt/yr)</span>`;
+        document.getElementById('val-forest').innerHTML = `${state.forestMha.toLocaleString('en-US')} M ha <span class="text-emerald-300 font-normal">(${fmt(m.forestGt0, 1)} Gt/yr)</span>`;
+        document.getElementById('val-dac').innerHTML = `${state.dacPlants.toLocaleString('en-US')} plants <span class="text-cyan-300 font-normal">(${fmt(m.dacNetGt, Math.abs(m.dacNetGt) < 0.1 ? 3 : 1)} net Gt/yr)</span>`;
+        document.getElementById('val-erw').textContent = `${fmt(state.erwGt, 1)} Gt/yr`;
+        document.getElementById('val-bio').textContent = `${fmt(state.bioGt, state.bioGt < 0.1 ? 3 : 1)} Gt/yr`;
+        document.getElementById('val-grid').textContent = `${state.gridIntensity} gCO₂e/kWh`;
+
+        // Live grid warning banner
+        const banner = document.getElementById('grid-warning-banner');
+        if (state.dacPlants > 0 && state.gridIntensity > 150) {
+          banner.classList.remove('hidden');
+          const lossPct = Math.round(m.dacPenaltyRatio * 100);
+          document.getElementById('grid-warning-text').innerHTML = lossPct >= 100
+            ? `<strong>Net-Negative Efficiency Disaster:</strong> At <strong>${state.gridIntensity} gCO₂e/kWh</strong>, your DAC plants emit <strong>${lossPct}%</strong> as much CO₂ as they capture — actively <em>heating</em> the planet!`
+            : `<strong>Dirty Grid Penalty (${state.gridIntensity} gCO₂e/kWh):</strong> Your DAC electricity emissions cancel out <strong>${lossPct}%</strong> of captured CO₂. Compare against the 458 gCO₂e/kWh 2026 global average.`;
+        } else {
+          banner.classList.add('hidden');
+        }
+
+        // Globe card status
+        const badge = document.getElementById('globe-status-badge');
+        const heroYear = document.getElementById('hero-return-year');
+        const heroSub = document.getElementById('hero-return-sub');
+
+        if (m.netBalance0 > 0.2) {
+          badge.textContent = 'OVERHEATING';
+          badge.className = 'text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40';
+          heroYear.textContent = 'Never / Overheating';
+          heroYear.className = 'text-2xl sm:text-4xl font-extrabold font-mono tracking-tight text-rose-400 animate-danger-pulse';
+          heroSub.textContent = `Adding +${fmt(m.netBalance0, 1)} GtCO₂ net per year to the atmosphere.`;
+        } else if (m.netBalance0 >= -0.2) {
+          badge.textContent = 'STABILIZING';
+          badge.className = 'text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+          heroYear.textContent = 'Plateau (~Net-Zero)';
+          heroYear.className = 'text-2xl sm:text-4xl font-extrabold font-mono tracking-tight text-emerald-300';
+          heroSub.textContent = 'Halts further warming, but clears historical CO₂ debt very slowly.';
+        } else {
+          badge.textContent = 'COOLING PLANET';
+          badge.className = 'text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40';
+          heroYear.textContent = m.returnYear ? `${m.returnYear} · ${m.returnYear - BASE_YEAR} yrs` : `Beyond ${BASE_YEAR + SIM_YEARS}`;
+          heroYear.className = 'text-2xl sm:text-4xl font-extrabold font-mono tracking-tight text-cyan-400';
+          heroSub.textContent = `Net draw-down of ${fmt(-m.netBalance0, 1)} GtCO₂/yr toward 280 ppm.`;
+        }
+
+        document.getElementById('overlay-ppm').textContent = `${fmt(m.ppm2055, 1)} ppm`;
+        const ot = document.getElementById('overlay-temp');
+        ot.textContent = `${m.temp2055 >= 0 ? '+' : ''}${fmt(m.temp2055, 2)} °C`;
+        ot.className = `font-bold ${m.temp2055 > 1.5 ? 'text-rose-400' : m.temp2055 > 0.7 ? 'text-amber-300' : 'text-cyan-300'}`;
+
+        document.getElementById('progress-280-label').textContent = `${fmt(m.progress2055, 0)}% cleared by 2055`;
+        document.getElementById('progress-280-bar').style.width = `${m.progress2055}%`;
+        document.getElementById('hero-ppm-2055').textContent = `${fmt(m.ppm2055, 1)} ppm`;
+        document.getElementById('hero-temp-2055').textContent = `${m.temp2055 >= 0 ? '+' : ''}${fmt(m.temp2055, 2)} °C`;
+
+        // KPIs
+        const kpiYear = document.getElementById('kpi-year');
+        kpiYear.textContent = m.netBalance0 > 0.2 ? 'Never / Overheating' : (m.returnYear ? `${m.returnYear} (${m.returnYear - BASE_YEAR} yrs)` : `> ${BASE_YEAR + SIM_YEARS}`);
+        kpiYear.className = `text-2xl font-bold font-mono ${m.netBalance0 > 0.2 ? 'text-rose-400' : m.netBalance0 >= -0.2 ? 'text-emerald-300' : 'text-cyan-300'}`;
+        document.getElementById('kpi-year-sub').textContent = `Balance: ${m.netBalance0 > 0 ? '+' : ''}${fmt(m.netBalance0, 1)} GtCO₂/yr`;
+
+        document.getElementById('kpi-net').textContent = `${fmt(m.totalNetSink0, 2)} GtCO₂/yr`;
+        document.getElementById('kpi-net-sub').textContent = `Gross: ${fmt(m.totalGrossRem0, 2)} Gt/yr · ${state.oceanRebound ? 'Rebound buffer ON (~48%)' : 'Rebound OFF'}`;
+
+        const landComp = m.landMkm2 < 8.5 ? `≈ ${fmt(m.landMkm2 / 3.29, 1)}× India` : `≈ ${fmt(m.landMkm2 / 9.83, 1)}× United States`;
+        document.getElementById('kpi-land').textContent = `${fmt(m.landMkm2, 1)} M km²`;
+        document.getElementById('kpi-land-sub').textContent = `${fmt(m.landPct, 1)}% of habitable land · ${landComp}`;
+
+        document.getElementById('kpi-energy').textContent = `${Math.round(m.dacEnergyTWh).toLocaleString('en-US')} TWh/yr`;
+        const eBar = document.getElementById('kpi-energy-bar');
+        eBar.style.width = `${Math.min(100, m.dacEnergyPct)}%`;
+        eBar.className = `h-full transition-all duration-300 ${m.dacEnergyPct > 100 ? 'bg-rose-500' : m.dacEnergyPct > 35 ? 'bg-amber-400' : 'bg-cyan-400'}`;
+        document.getElementById('kpi-energy-sub').textContent = `${fmt(m.dacEnergyPct, 1)}% of global output (~30,000 TWh/yr)`;
+
+        document.getElementById('kpi-cost').textContent = `$${fmt(m.costTrillions, 2)} T/yr`;
+        document.getElementById('kpi-cost-sub').textContent = `${fmt(m.costGdpPct, 2)}% of ~$110T global GDP`;
+
+        const treesB = Math.round((state.forestMha * 1e6 * 1000) / 1e9);
+        const mammothEq = Math.round((state.dacPlants * 1_000_000) / 36_000);
+        document.getElementById('kpi-scale').textContent = `${treesB.toLocaleString('en-US')}B trees`;
+        document.getElementById('kpi-scale-sub').textContent = `${mammothEq.toLocaleString('en-US')}× Climeworks Mammoth plants`;
+
+        // Update Chart 1 (Trajectory)
+        const step = 3;
+        const lSub = [], pSub = [], tSub = [], sqSub = [];
+        for (let i = 0; i < m.labels.length; i += step) {
+          lSub.push(m.labels[i]);
+          pSub.push(m.ppms[i]);
+          tSub.push(m.temps[i]);
+          sqSub.push(m.sqPpms[i]);
+        }
+        trajChart.data.labels = lSub;
+        trajChart.data.datasets[0].data = pSub;
+        trajChart.data.datasets[1].data = sqSub;
+        trajChart.data.datasets[2].data = lSub.map(() => PREINDUSTRIAL_PPM);
+        trajChart.data.datasets[3].data = tSub;
+        trajChart.update('none');
+
+        // Update Chart 2 (Logarithmic Magnitude Gap)
+        const scenarioTons = Math.max(1000, m.totalNetSink0 * 1e9);
+        const baseTons = [4000, 36000, 500000, 2_000_000, scenarioTons, 40_000_000_000];
+        gapChart.data.datasets[0].data = state.gapMetric === 'tons'
+          ? baseTons
+          : baseTons.map((v) => Math.max(0.00001, (v / 40_000_000_000) * 100));
+        gapChart.options.scales.x.min = state.gapMetric === 'tons' ? 1000 : 0.00001;
+        gapChart.options.scales.x.max = state.gapMetric === 'tons' ? 100_000_000_000 : 200;
+        gapChart.options.scales.x.title.text = state.gapMetric === 'tons' ? 'Metric Tons CO₂ / year (Log Scale)' : '% of 40 Gt Global Emissions (Log Scale)';
+        gapChart.update('none');
+      }
+
+      function initCharts() {
+        Chart.defaults.color = '#94a3b8';
+        Chart.defaults.font.family = "'JetBrains Mono', monospace";
+
+        trajChart = new Chart(document.getElementById('chart-trajectory').getContext('2d'), {
+          type: 'line',
+          data: {
+            labels: [],
+            datasets: [
+              { label: 'Active CO₂ (ppm)', data: [], borderColor: '#22d3ee', backgroundColor: 'rgba(34,211,238,0.12)', fill: true, borderWidth: 2.5, pointRadius: 0, yAxisID: 'y' },
+              { label: 'Status Quo (ppm)', data: [], borderColor: 'rgba(251,113,133,0.6)', borderDash: [4, 4], borderWidth: 1.5, pointRadius: 0, yAxisID: 'y' },
+              { label: '280 ppm Target', data: [], borderColor: 'rgba(52,211,153,0.85)', borderDash: [6, 4], borderWidth: 1.5, pointRadius: 0, yAxisID: 'y' },
+              { label: 'Temp. Anomaly (°C)', data: [], borderColor: '#fbbf24', borderWidth: 2, pointRadius: 0, yAxisID: 'y1' }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: { legend: { labels: { boxWidth: 10, font: { size: 10 } } } },
+            scales: {
+              x: { grid: { color: 'rgba(30,41,59,0.5)' }, ticks: { maxTicksLimit: 10 } },
+              y: { position: 'left', grid: { color: 'rgba(30,41,59,0.5)' }, title: { display: true, text: 'CO₂ (ppm)', font: { size: 10 } } },
+              y1: { position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: '°C vs 1850', font: { size: 10 } } }
+            }
+          }
+        });
+
+        gapChart = new Chart(document.getElementById('chart-gap').getContext('2d'), {
+          type: 'bar',
+          data: {
+            labels: [
+              'Single Orca (Iceland)',
+              'Single Mammoth (Iceland)',
+              'Stratos Target (Texas)',
+              'Total Novel CDR (2026)',
+              'Your Active Scenario',
+              'Global Emissions (~40 Gt)'
+            ],
+            datasets: [{
+              data: [4000, 36000, 500000, 2000000, 1000000, 40000000000],
+              backgroundColor: ['#818cf8', '#a78bfa', '#38bdf8', '#22d3ee', '#34d399', '#fb7185'],
+              borderRadius: 5
+            }]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: {
+                type: 'logarithmic',
+                min: 1000,
+                max: 100000000000,
+                grid: { color: 'rgba(30,41,59,0.5)' },
+                title: { display: true, text: 'Metric Tons CO₂ / year (Log Scale)', font: { size: 10 } },
+                ticks: {
+                  callback: (v) => {
+                    if (state.gapMetric === 'pct') return v >= 0.01 ? v + '%' : '';
+                    if (v >= 1e9) return (v / 1e9) + 'B';
+                    if (v >= 1e6) return (v / 1e6) + 'M';
+                    if (v >= 1e3) return (v / 1e3) + 'k';
+                    return v;
+                  }
+                }
+              },
+              y: { grid: { display: false }, ticks: { font: { size: 10 } } }
+            }
+          }
+        });
+      }
+
+      // ============================================================
+      // ANIMATED HTML5 CANVAS GLOBE
+      // ============================================================
+      const canvas = document.getElementById('globe-canvas');
+      const ctx = canvas.getContext('2d');
+      const particles = Array.from({ length: 58 }, () => ({
+        angle: Math.random() * Math.PI * 2,
+        rOff: 16 + Math.random() * 28,
+        speed: 0.005 + Math.random() * 0.012,
+        size: 1.5 + Math.random() * 2
+      }));
+      let rot = 0;
+
+      function renderGlobe() {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+          canvas.width = Math.round(rect.width * dpr);
+          canvas.height = Math.round(rect.height * dpr);
+        }
+        const w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2, r = Math.min(w, h) * 0.34;
+        ctx.clearRect(0, 0, w, h);
+
+        const rgb = globeState.netBalance > 0.2 ? '251, 113, 133'
+          : globeState.temp > 0.8 ? '52, 211, 153'
+          : '34, 211, 238';
+        rot += 0.004;
+
+        // Glow ring
+        const glow = ctx.createRadialGradient(cx, cy, r * 0.82, cx, cy, r * 1.48);
+        glow.addColorStop(0, `rgba(${rgb}, 0.45)`);
+        glow.addColorStop(1, 'rgba(5, 10, 20, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(cx, cy, r * 1.48, 0, Math.PI * 2); ctx.fill();
+
+        // Sphere
+        const ocean = ctx.createRadialGradient(cx - r * 0.28, cy - r * 0.28, r * 0.1, cx, cy, r);
+        ocean.addColorStop(0, '#1e3a5f');
+        ocean.addColorStop(1, '#071122');
+        ctx.save();
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.clip();
+        ctx.fillStyle = ocean; ctx.fill();
+
+        // Polar ice caps shrinking/expanding with temp anomaly
+        const iceHeight = Math.max(0.08, Math.min(0.32, 0.26 - globeState.temp * 0.055)) * r;
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.85)';
+        ctx.fillRect(cx - r, cy - r, r * 2, iceHeight);
+        ctx.fillRect(cx - r, cy + r - iceHeight, r * 2, iceHeight);
+
+        // Longitude lines
+        ctx.strokeStyle = `rgba(${rgb}, 0.22)`;
+        ctx.lineWidth = Math.max(1, dpr * 0.8);
+        for (let i = 0; i < 4; i++) {
+          const ang = rot + (i * Math.PI) / 4;
+          ctx.beginPath(); ctx.ellipse(cx, cy, Math.abs(Math.cos(ang)) * r, r, 0, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.restore();
+
+        // Outline
+        ctx.strokeStyle = `rgba(${rgb}, 0.8)`;
+        ctx.lineWidth = 1.6 * dpr;
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+
+        // Particle stream (pulled inward when cooling/drawing down)
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          p.angle += p.speed;
+          if (globeState.drawingDown) {
+            p.rOff -= 0.18;
+            if (p.rOff < 2) p.rOff = 38;
+          } else {
+            p.rOff += 0.06;
+            if (p.rOff > 44) p.rOff = 12;
+          }
+          const pr = r + p.rOff * dpr;
+          const px = cx + Math.cos(p.angle) * pr;
+          const py = cy + Math.sin(p.angle) * pr * 0.55;
+          ctx.fillStyle = `rgba(${rgb}, 0.8)`;
+          ctx.beginPath(); ctx.arc(px, py, p.size * dpr, 0, Math.PI * 2); ctx.fill();
+        }
+        requestAnimationFrame(renderGlobe);
+      }
+
+      // ============================================================
+      // RENDER TECHNOLOGIES & GLOSSARY
+      // ============================================================
+      function renderTechAccordion() {
+        const list = document.getElementById('tech-accordion-list');
+        const badgeStyles = {
+          cyan: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+          emerald: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+          amber: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+          sky: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+          rose: 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+        };
+
+        list.innerHTML = TECHNOLOGIES.map((t) => `
+          <article class="accordion-item ${t.defaultOpen ? 'open' : ''} glass-card rounded-2xl overflow-hidden">
+            <button type="button" class="accordion-trigger w-full px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left hover:bg-slate-800/30 transition-colors cursor-pointer">
+              <div class="space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h3 class="text-base font-bold text-white">${t.title}</h3>
+                  <span class="text-[10px] font-mono px-2 py-0.5 rounded-full border ${badgeStyles[t.badgeColor]}">${t.badge}</span>
+                </div>
+                <div class="flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-mono text-slate-400">
+                  <span>Cost: <strong class="text-amber-300">${t.cost}</strong></span>
+                  <span>Permanence: <strong class="text-cyan-300">${t.permanence}</strong></span>
+                </div>
+              </div>
+              <div class="flex items-center gap-3 shrink-0">
+                <span class="load-tech-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/35 text-cyan-200" data-tech-id="${t.id}">
+                  Load into Simulator
+                </span>
+                <i class="fa-solid fa-chevron-down accordion-chevron text-slate-400 text-xs"></i>
+              </div>
+            </button>
+            <div class="accordion-body">
+              <div class="accordion-inner border-t border-slate-800/80 px-5 py-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs leading-relaxed">
+                <div><div class="font-bold text-emerald-300 uppercase text-[10px] mb-1">How It Works</div><p class="text-slate-300">${t.how}</p></div>
+                <div><div class="font-bold text-amber-300 uppercase text-[10px] mb-1">Energy / Land Magnitude</div><p class="text-slate-300">${t.energy}</p></div>
+                <div><div class="font-bold text-cyan-300 uppercase text-[10px] mb-1">2026 Footprint &amp; Projects</div><p class="text-slate-300">${t.footprint2026}</p></div>
+                <div><div class="font-bold text-rose-300 uppercase text-[10px] mb-1">Key Limitation</div><p class="text-slate-300">${t.limit}</p></div>
+              </div>
+            </div>
+          </article>
+        `).join('');
+
+        list.querySelectorAll('.accordion-trigger').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            if (e.target.closest('.load-tech-btn')) return;
+            btn.closest('.accordion-item').classList.toggle('open');
+          });
+        });
+        list.querySelectorAll('.load-tech-btn').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const tech = TECHNOLOGIES.find((x) => x.id === btn.dataset.techId);
+            if (!tech) return;
+            applyValues(tech.load);
+            document.getElementById('simulator').scrollIntoView({ behavior: 'smooth' });
+          });
+        });
+      }
+
+      function renderGlossary(query = '') {
+        const grid = document.getElementById('glossary-grid');
+        const q = query.trim().toLowerCase();
+        const filtered = q ? GLOSSARY.filter((g) => g.term.toLowerCase().includes(q) || g.def.toLowerCase().includes(q)) : GLOSSARY;
+        grid.innerHTML = filtered.map((g) => `
+          <div class="glass-card rounded-2xl p-4 space-y-2 hover:border-cyan-500/40 transition-colors">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="text-sm font-bold text-cyan-300">${g.term}</h3>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-900 border border-slate-700 text-slate-400 shrink-0">${g.tag}</span>
+            </div>
+            <p class="text-xs text-slate-300 leading-relaxed">${g.def}</p>
+          </div>
+        `).join('');
+      }
+
+      // ============================================================
+      // 27.5-MINUTE LIVE CLOCK & EQUIVALENCE CONVERTER
+      // ============================================================
+      const startTime = Date.now();
+      function updateLiveClock() {
+        const sec = (Date.now() - startTime) / 1000;
+        const tons = sec * (FOSSIL_EMISSIONS_PER_MIN_T / 60);
+        const pct = Math.min(100, (tons / NOVEL_CDR_2026_TONS) * 100);
+        const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+        const ss = String(Math.floor(sec % 60)).padStart(2, '0');
+
+        document.getElementById('live-emitted-tons').textContent = `${Math.round(tons).toLocaleString('en-US')} tCO₂`;
+        document.getElementById('live-elapsed-time').textContent = `${mm}:${ss}`;
+        document.getElementById('live-cdr-pct').textContent = `${fmt(pct, 3)}% of 1 yr global CDR`;
+        document.getElementById('clock-progress-bar').style.width = `${pct}%`;
+      }
+
+      function updateConverter() {
+        const raw = Math.max(0, parseFloat(document.getElementById('eq-input').value) || 0);
+        const unit = document.getElementById('eq-unit').value;
+        const tons = unit === 'tons' ? raw : unit === 'trees' ? raw * 0.02 : raw * 1_000_000;
+
+        document.getElementById('eq-flights').textContent = Math.round(tons / 0.9).toLocaleString('en-US');
+        document.getElementById('eq-minutes').textContent = fmt(tons / TOTAL_EMISSIONS_PER_MIN_T, 2);
+        const hectares = tons / 10;
+        document.getElementById('eq-hectares').textContent = Math.round(hectares).toLocaleString('en-US');
+        document.getElementById('eq-fields').textContent = Math.round(hectares * 1.4).toLocaleString('en-US');
+        // US home uses ~10.5 MWh/yr; DAC uses 1.75 MWh/t
+        document.getElementById('eq-homes').textContent = Math.round((tons * 1.75) / 10.5).toLocaleString('en-US');
+      }
+
+      // ============================================================
+      // EVENTS & BOOTSTRAP
+      // ============================================================
+      function applyValues(v) {
+        Object.assign(state, v);
+        document.getElementById('slider-reduction').value = v.reductionPct;
+        document.getElementById('slider-forest').value = v.forestMha;
+        document.getElementById('slider-dac').value = v.dacPlants;
+        document.getElementById('slider-erw').value = v.erwGt;
+        document.getElementById('slider-bio').value = v.bioGt;
+        document.getElementById('slider-grid').value = v.gridIntensity;
+        updateUI();
+      }
+
+      function bindEvents() {
+        const clearPresets = () => document.querySelectorAll('.preset-pill').forEach((b) => b.classList.remove('active'));
+
+        document.getElementById('slider-reduction').addEventListener('input', (e) => { state.reductionPct = +e.target.value; clearPresets(); updateUI(); });
+        document.getElementById('slider-forest').addEventListener('input', (e) => { state.forestMha = +e.target.value; clearPresets(); updateUI(); });
+        document.getElementById('slider-dac').addEventListener('input', (e) => { state.dacPlants = +e.target.value; clearPresets(); updateUI(); });
+        document.getElementById('slider-erw').addEventListener('input', (e) => { state.erwGt = +e.target.value; clearPresets(); updateUI(); });
+        document.getElementById('slider-bio').addEventListener('input', (e) => { state.bioGt = +e.target.value; clearPresets(); updateUI(); });
+        document.getElementById('slider-grid').addEventListener('input', (e) => { state.gridIntensity = +e.target.value; clearPresets(); updateUI(); });
+        document.getElementById('toggle-rebound').addEventListener('change', (e) => { state.oceanRebound = e.target.checked; updateUI(); });
+        document.getElementById('toggle-saturation').addEventListener('change', (e) => { state.forestSaturation = e.target.checked; updateUI(); });
+
+        document.querySelectorAll('.explain-btn').forEach((btn) => {
+          btn.addEventListener('click', () => document.getElementById(btn.dataset.explain).classList.toggle('hidden'));
+        });
+
+        document.querySelectorAll('.tooltip-wrapper').forEach((w) => {
+          w.addEventListener('click', (e) => { e.stopPropagation(); w.classList.toggle('open'); });
+        });
+        document.addEventListener('click', () => {
+          document.querySelectorAll('.tooltip-wrapper.open').forEach((w) => w.classList.remove('open'));
+        });
+
+        document.querySelectorAll('.preset-pill').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            applyValues(PRESETS[btn.dataset.preset]);
+            clearPresets();
+            btn.classList.add('active');
+          });
+        });
+
+        document.getElementById('btn-reset-top').addEventListener('click', () => {
+          applyValues(PRESETS.statusQuo);
+          clearPresets();
+          document.querySelector('[data-preset="statusQuo"]').classList.add('active');
+        });
+
+        document.getElementById('btn-clean-grid').addEventListener('click', () => {
+          state.gridIntensity = 20;
+          document.getElementById('slider-grid').value = 20;
+          clearPresets();
+          updateUI();
+        });
+
+        document.getElementById('gap-tab-tons').addEventListener('click', () => {
+          state.gapMetric = 'tons';
+          document.getElementById('gap-tab-tons').className = 'px-2.5 py-1 text-[11px] font-semibold rounded-md bg-cyan-500/20 text-cyan-300 cursor-pointer';
+          document.getElementById('gap-tab-pct').className = 'px-2.5 py-1 text-[11px] font-semibold rounded-md text-slate-400 hover:text-white cursor-pointer';
+          updateUI();
+        });
+        document.getElementById('gap-tab-pct').addEventListener('click', () => {
+          state.gapMetric = 'pct';
+          document.getElementById('gap-tab-pct').className = 'px-2.5 py-1 text-[11px] font-semibold rounded-md bg-cyan-500/20 text-cyan-300 cursor-pointer';
+          document.getElementById('gap-tab-tons').className = 'px-2.5 py-1 text-[11px] font-semibold rounded-md text-slate-400 hover:text-white cursor-pointer';
+          updateUI();
+        });
+
+        document.getElementById('eq-input').addEventListener('input', updateConverter);
+        document.getElementById('eq-unit').addEventListener('change', updateConverter);
+        document.getElementById('glossary-search').addEventListener('input', (e) => renderGlossary(e.target.value));
+      }
+
+      window.addEventListener('load', () => {
+        initCharts();
+        renderTechAccordion();
+        renderGlossary();
+        bindEvents();
+        document.querySelector('[data-preset="statusQuo"]').classList.add('active');
+        updateUI();
+        updateConverter();
+        renderGlobe();
+        updateLiveClock();
+        setInterval(updateLiveClock, 500);
+      });
+    })();
+  </script>
+</body>
+</html>
